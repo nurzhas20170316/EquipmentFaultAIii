@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EquipmentFault AI</title>
+<meta name="claude:search" content="EquipmentFault AI — өндірістік жабдықтың ықтимал ақауын болжайтын оқу жобасының сайты. Температура, діріл, жүктеме және айналу жылдамдығын енгізіп, браузерде оқытылған Random Forest моделінен ақау санатын алуға болады. Беттегі деректер жиыны, Accuracy, Recall, F1-score метрикалары, Confusion Matrix, бес жағдайдың тестілеу хаттамасы және CSV бар. Қара графит пен қауіпсіздік сарысындағы өнеркәсіптік басқару пульті стилінде.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* VOICE: дәл, инженерлік, сенімді — цех диагностикасы.
+   IDEA: жабдыққа ілінген диагностика пульті және техникалық қызмет журналы.
+   PICTURE: тірі электр қозғалтқыш сұлбасы — датчиктер, қызу, діріл, айналу.
+   COLOUR and TYPE: графит, қауіпсіздік сарысы, сигнал шамдары; IBM Plex Sans Condensed + IBM Plex Sans.
+   LAYOUT: жоғарыда жұмыс пульті, төменде журнал бөлімдері бір ағынмен. */
+:root{color-scheme:light dark;--bg:light-dark(#eceef0,#0f1317);--pan:light-dark(#fff,#181e24);--ink:light-dark(#15191e,#e7eaed);--mut:light-dark(#57616b,#98a3ae);--ln:light-dark(#d5d9de,#2a323a);--gr:#1b2026;--y:#f2b705;--yd:light-dark(#8a6600,#f2b705)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;font-weight:700;line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:10px}h3{font-size:20px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+.lead{color:var(--mut);max-width:68ch;margin:0 0 22px}.note{font-size:13px;color:var(--mut)}
+.card{background:var(--pan);border:1px solid var(--ln);border-radius:10px;padding:18px}
+button{font:600 15px/1 "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ln);background:var(--pan);color:var(--ink);cursor:pointer}
+button.pri{background:var(--y);color:#15191e;border-color:var(--y)}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:left}th{font-weight:600;color:var(--mut);font-size:13px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.chip i{width:10px;height:10px;border-radius:50%;flex:none}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--gr);color:#e7eaed;position:relative}
+.top::before{content:"";position:absolute;inset:0 0 auto;height:10px;background:repeating-linear-gradient(-45deg,var(--y) 0 14px,#15191e 14px 28px)}
+.top .band{padding-top:clamp(36px,4vw,56px)}
+.top h1{font-size:clamp(36px,5vw,52px)}.top .lead{color:#b5bec7;margin:12px 0 6px}.top .by{font-size:14px;color:#8f9aa5;margin:0 0 26px}
+.con{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.pn{background:#232a31;border:1px solid #333c45;border-radius:12px;padding:18px}
+.pn h3{font-size:16px;color:#c9d0d6;margin-bottom:12px;font-weight:500}
+.f{margin-bottom:14px}.f label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#c9d0d6}
+.f .row{display:flex;gap:10px;align-items:center;margin-top:4px}
+.f input[type=range]{flex:1;accent-color:var(--y);height:28px}
+.f input[type=number]{width:86px;font:16px "IBM Plex Sans",sans-serif;padding:8px;border-radius:6px;border:1px solid #3d4853;background:#15191e;color:#fff;text-align:right}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pre button{min-height:36px;font-size:13px;padding:0 10px;background:#15191e;color:#d4dae0;border-color:#3d4853}
+.mot{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#2c353e,#1b2026 70%);border-radius:12px;border:1px solid #333c45;min-height:300px}
+.mot svg{width:100%;height:auto;max-height:340px}
+.mot text{fill:#dfe4e8;font:500 13px "IBM Plex Sans",sans-serif}.mot .v{fill:var(--y);font-weight:600}
+#rot{transform-box:fill-box;transform-origin:center;animation:spin 2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.res .cls{font:700 clamp(26px,3vw,34px)/1.08 "IBM Plex Sans Condensed",sans-serif;margin:4px 0 2px}
+.res .conf{color:#b5bec7;font-size:14px;margin-bottom:14px}
+.pb{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:13px;color:#c9d0d6;margin:5px 0}
+.pb .tr{height:10px;background:#15191e;border-radius:5px;overflow:hidden}.pb .tr b{display:block;height:100%;border-radius:5px;transition:width .3s}
+.pb span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.adv{margin:14px 0;padding:10px 12px;border-left:4px solid var(--y);background:#15191e;border-radius:4px;font-size:14px;color:#dfe4e8}
+.warn{color:#ffb4a8;font-size:13px;min-height:1em}
+.nav{display:flex;gap:4px;padding:10px max(5vw,16px);background:var(--pan);border-bottom:1px solid var(--ln)}
+.nav a{color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:6px;white-space:nowrap}.nav a:hover{background:var(--bg)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+@media(max-width:1000px){.con{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mot{grid-column:1/-1;order:-1}}
+@media(max-width:600px){.con{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top" id="diag"><div class="band"><div class="in">
+<h1>EquipmentFault AI</h1>
+<p class="lead">Өндірістік жабдықтың ықтимал ақауын болжау жүйесі. Температура, діріл, жүктеме және айналу жылдамдығы бойынша Random Forest моделі ақау санатын анықтайды.</p>
+<p class="by">Жоба авторы: Жақсылық Әлижан · Жоба жетекшісі: Бекенова Сандуғаш Сағындыққызы · «Жасанды интеллект жүйелері» пәні</p>
+<div class="con">
+ <div class="pn"><h3>Жабдық параметрлері</h3><div id="inputs"></div>
+  <div class="note" style="color:#8f9aa5">Дайын мысалдар:</div><div class="pre" id="presets"></div></div>
+ <div class="mot"><svg viewBox="0 0 440 270" role="img" aria-label="Электр қозғалтқыш және датчиктер сұлбасы">
+  <defs>
+   <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#66737f"/><stop offset=".4" stop-color="#3b4550"/><stop offset="1" stop-color="#20262d"/></linearGradient>
+   <linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6eaee"/><stop offset=".5" stop-color="#9aa4ae"/><stop offset="1" stop-color="#5a646e"/></linearGradient>
+   <radialGradient id="heat"><stop offset="0" stop-color="#ff5a2a" stop-opacity=".85"/><stop offset="1" stop-color="#ff5a2a" stop-opacity="0"/></radialGradient>
+   <rect id="fin" x="110" y="0" width="190" height="3" rx="1.5" fill="#000" opacity=".22"/>
+  </defs>
+  <ellipse cx="225" cy="230" rx="185" ry="11" fill="#000" opacity=".35"/>
+  <rect x="105" y="198" width="200" height="16" rx="3" fill="#2b323a"/><rect x="92" y="210" width="44" height="12" rx="2" fill="#353e47"/><rect x="274" y="210" width="44" height="12" rx="2" fill="#353e47"/>
+  <path d="M100 84h-34a14 14 0 0 0-14 14v74a14 14 0 0 0 14 14h34z" fill="#2e363f"/>
+  <g stroke="#1b2026" stroke-width="3"><line x1="62" y1="104" x2="62" y2="166"/><line x1="74" y1="100" x2="74" y2="170"/><line x1="86" y1="98" x2="86" y2="172"/></g>
+  <rect x="100" y="70" width="210" height="130" rx="16" fill="url(#gb)"/>
+  <use href="#fin" y="84"/><use href="#fin" y="96"/><use href="#fin" y="108"/><use href="#fin" y="160"/><use href="#fin" y="172"/><use href="#fin" y="184"/>
+  <rect x="104" y="72" width="202" height="5" rx="2.5" fill="#fff" opacity=".2"/>
+  <rect x="178" y="118" width="56" height="32" rx="2" fill="#c9cfd5" opacity=".85"/><g fill="#3b4550"><rect x="184" y="125" width="34" height="3"/><rect x="184" y="132" width="44" height="3"/><rect x="184" y="139" width="26" height="3"/></g>
+  <ellipse id="glow" cx="205" cy="135" rx="125" ry="82" fill="url(#heat)" opacity="0"/>
+  <rect x="166" y="44" width="74" height="28" rx="4" fill="#3d4853"/><rect x="166" y="44" width="74" height="4" rx="2" fill="#fff" opacity=".15"/>
+  <circle id="lamp" cx="226" cy="58" r="6" fill="#2f9e5b"/>
+  <rect x="310" y="102" width="22" height="56" rx="4" fill="#4a5560"/><rect x="310" y="102" width="22" height="4" rx="2" fill="#fff" opacity=".2"/>
+  <rect x="332" y="121" width="48" height="18" fill="url(#gs)"/>
+  <g transform="translate(396 130)"><circle r="27" fill="#2b323a"/><circle id="rot" r="20" fill="none" stroke="#f2b705" stroke-width="5" stroke-dasharray="10 8.85"/><circle r="6" fill="#c9cfd5"/></g>
+  <path id="vib" d="" fill="none" stroke="#f2b705" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="132" cy="76" r="4" fill="#f2b705"/><line x1="132" y1="76" x2="104" y2="40" stroke="#8f9aa5"/>
+  <text x="14" y="34">Температура</text><text class="v" x="14" y="52" id="sT"></text>
+  <text x="250" y="30">Жүктеме</text><text class="v" x="250" y="48" id="sL"></text>
+  <text x="436" y="80" text-anchor="end">Айналу</text><text class="v" x="436" y="98" text-anchor="end" id="sR"></text>
+  <text x="326" y="190">Діріл</text><text class="v" x="326" y="208" id="sV"></text>
+ </svg></div>
+ <div class="pn res"><h3>Болжам нәтижесі</h3>
+  <div class="chip"><i id="rc"></i><span class="note" style="color:#8f9aa5">Ықтимал ақау санаты</span></div>
+  <div class="cls" id="rn"></div><div class="conf" id="rp"></div>
+  <div id="bars"></div><div class="adv" id="ra"></div><div class="warn" id="rw"></div>
+  <button class="pri" id="addP" style="margin-top:8px">Хаттамаға қосу</button>
+ </div>
+</div></div></div></header>
+
+<nav class="nav scroll" aria-label="Бөлімдер"><a href="#diag">Интерфейс</a><a href="#about">Жоба</a><a href="#data">Деректер</a><a href="#model">Модель</a><a href="#metrics">Метрикалар</a><a href="#cm">Confusion Matrix</a><a href="#test">Тестілеу</a><a href="#errors">Қателер</a><a href="#csv">CSV</a></nav>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.pp dt{font-weight:600;margin-top:10px}.pp dd{margin:2px 0 0;color:var(--mut)}
+ol.alg{margin:0;padding-left:1.4em}ol.alg li{padding:6px 0;border-bottom:1px solid var(--ln)}ol.alg a{color:var(--ink);text-decoration-color:var(--y);text-underline-offset:3px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="about"><div class="in two">
+ <div><h2>Жоба паспорты</h2>
+ <dl class="pp">
+  <dt>Жоба авторы</dt><dd>Жақсылық Әлижан</dd>
+  <dt>Жоба жетекшісі</dt><dd>Бекенова Сандуғаш Сағындыққызы</dd>
+  <dt>Мақсаты</dt><dd>Жабдықтың техникалық көрсеткіштері арқылы ықтимал ақау санатын анықтау.</dd>
+  <dt>Деректер</dt><dd>200 жазба (талап — кемінде 100): температура, діріл, жүктеме, айналу жылдамдығы және ақау санаты.</dd>
+  <dt>Дайын өнім</dt><dd>Жабдық көрсеткіштері бойынша ықтимал ақау санатын болжайтын жүйе (жоғарыдағы пульт).</dd>
+  <dt>Жеке нәтижелер</dt><dd>CSV, модель, метрикалар, интерфейс, тестілеу хаттамасы.</dd>
+ </dl></div>
+ <div><h2>Орындау алгоритмі</h2>
+ <ol class="alg">
+  <li><a href="#data">Деректерді дайындау</a></li>
+  <li><a href="#data">Ақау санатын мақсатты айнымалы ету</a></li>
+  <li><a href="#model">Random Forest моделін оқыту</a></li>
+  <li><a href="#metrics">Accuracy, Recall және F1-score есептеу</a></li>
+  <li><a href="#cm">Confusion Matrix құру</a></li>
+  <li><a href="#diag">Жабдық параметрлерін енгізетін интерфейс</a></li>
+  <li><a href="#test">Бес жаңа жағдайды тексеру</a></li>
+  <li><a href="#errors">Модель қай жағдайда қателесетінін түсіндіру</a></li>
+ </ol></div>
+</div></section>
+
+<style>
+.dist{display:grid;gap:8px;margin-bottom:20px}
+.dr{display:grid;grid-template-columns:11em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px}
+.dr .tr{height:14px;background:var(--bg);border-radius:4px;overflow:hidden}.dr .tr b{display:block;height:100%}
+.feat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.feat .card b{display:block;font-size:15px}.feat .card span{font-size:13px;color:var(--mut)}
+@media(max-width:760px){.feat{grid-template-columns:repeat(2,minmax(0,1fr))}.dr{grid-template-columns:8.5em minmax(0,1fr) 2.5em}}
+</style>
+<section class="band" id="data" style="background:var(--pan)"><div class="in">
+ <h2>Деректер жиыны</h2>
+ <p class="lead">Әр жазба — жабдықтың бір өлшемі. Төрт белгі кіріс ретінде алынады, ал <b>ақау санаты</b> мақсатты айнымалы (y) болады. Деректер 70/30 қатынасында оқыту және тест жиындарына бөлінеді.</p>
+ <div class="feat">
+  <div class="card"><b>Температура</b><span>°C, корпус қызуы</span></div>
+  <div class="card"><b>Діріл</b><span>мм/с, RMS жылдамдық</span></div>
+  <div class="card"><b>Жүктеме</b><span>%, номиналдан</span></div>
+  <div class="card"><b>Айналу жылдамдығы</b><span>айн/мин</span></div>
+ </div>
+ <h3 style="margin-bottom:10px">Санаттар бойынша бөлінуі</h3>
+ <div class="dist" id="dist"></div>
+ <h3 style="margin-bottom:6px">Алғашқы 10 жазба</h3>
+ <div class="scroll"><table id="dt"></table></div>
+ <p class="note">Деректер оқу мақсатында синтетикалық түрде генерацияланған: әр санат үшін нақты өндірістік заңдылықтарға ұқсас үлестірім алынды.</p>
+</div></section>
+
+<style>
+.hp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.hp .card b{display:block;font:700 26px/1.1 "IBM Plex Sans Condensed",sans-serif}.hp .card span{font-size:13px;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:24px}
+select{font:16px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--ln);background:var(--pan);color:var(--ink)}
+@media(max-width:760px){.hp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" id="model"><div class="in">
+ <h2>Random Forest моделі</h2>
+ <p class="lead">Модель көптеген шешім ағаштарынан тұрады. Әр ағаш деректердің кездейсоқ bootstrap-іріктемесінде және әр түйінде кездейсоқ таңдалған белгілерде Gini критерийі бойынша оқытылады. Соңғы жауап — ағаштардың ықтималдықтарының орташасы. Модель осы беттің ішінде, браузерде оқытылады.</p>
+ <div class="hp" id="hp"></div>
+ <div class="ctl"><label for="nt">Ағаштар саны</label><select id="nt"><option>20</option><option selected>60</option><option>120</option></select>
+  <button id="rt">Жаңа кездейсоқ бөлумен қайта оқыту</button><span class="note" id="seedN"></span></div>
+ <h3 style="margin-bottom:10px">Белгілердің маңыздылығы</h3>
+ <div class="dist" id="imp"></div>
+ <p class="note">Маңыздылық — белгі бойынша бөлінген түйіндердегі Gini қоспасының орташа азаюы.</p>
+</div></section>
+
+<style>
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:24px}
+.kp .card{border-top:6px solid var(--y)}.kp b{display:block;font:700 clamp(40px,6vw,60px)/1 "IBM Plex Sans Condensed",sans-serif;margin:6px 0}.kp span{color:var(--mut);font-size:14px}
+@media(max-width:600px){.kp{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="metrics" style="background:var(--pan)"><div class="in">
+ <h2 id="mt">Метрикалар</h2>
+ <p class="lead">Метрикалар модель оқу кезінде көрмеген тест жиынында есептелді. Recall мен F1-score — бес санат бойынша макро-орташа.</p>
+ <div class="kp">
+  <div class="card"><span>Accuracy — дұрыс болжамдар үлесі</span><b id="mA"></b></div>
+  <div class="card"><span>Recall — нақты ақаулардың табылу үлесі</span><b id="mR"></b></div>
+  <div class="card"><span>F1-score — Precision мен Recall үйлесімі</span><b id="mF"></b></div>
+ </div>
+ <table class="stack" id="pc"></table>
+</div></section>
+
+<style>
+.cmw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;max-width:760px}
+.cm{display:grid;grid-template-columns:9em repeat(5,minmax(0,1fr));gap:3px;font-size:13px}
+.cm div{padding:6px 4px;text-align:center;border-radius:4px;display:flex;align-items:center;justify-content:center}
+.cm .h{color:var(--mut);font-size:12px;line-height:1.2}.cm .rh{justify-content:flex-start;text-align:left}
+.cm .c{aspect-ratio:1.4;font:700 18px "IBM Plex Sans Condensed",sans-serif}
+.ax{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--mut);font-size:13px;text-align:center}
+@media(max-width:600px){.cm{grid-template-columns:5.6em repeat(5,minmax(0,1fr))}.cm .h{font-size:11px}.cm .c{font-size:15px}}
+</style>
+<section class="band" id="cm"><div class="in">
+ <h2>Confusion Matrix</h2>
+ <p class="lead">Жолдар — нақты санат, бағандар — модель болжамы. Диагональ дұрыс жауаптарды көрсетеді, ал диагональдан тыс ұяшықтар қай санаттар шатастырылатынын анықтайды.</p>
+ <div class="note" style="margin:0 0 6px 2em">Болжанған санат →</div>
+ <div class="cmw"><div class="ax">Нақты санат</div><div class="cm" id="cmg"></div></div>
+</div></section>
+
+<section class="band" id="test" style="background:var(--pan)"><div class="in">
+ <h2>Тестілеу хаттамасы</h2>
+ <p class="lead">Деректер жиынында жоқ бес жаңа жағдай модельге берілді. Күтілетін санат инженерлік белгілер бойынша алдын ала анықталды. Пульттегі «Хаттамаға қосу» батырмасымен өз жағдайларыңызды да қоса аласыз.</p>
+ <table class="stack" id="tt"></table>
+ <div class="ctl" style="margin-top:16px"><button id="cpT">Хаттаманы көшіру</button><button id="clT">Қосылған жолдарды өшіру</button><span class="note" id="cpTm"></span></div>
+</div></section>
+
+<style>
+.ex{display:grid;gap:12px;margin:0 0 26px;padding:0;list-style:none}
+.ex li{background:var(--pan);border:1px solid var(--ln);border-radius:10px;padding:14px 16px}.ex b{display:block;margin-bottom:2px}
+</style>
+<section class="band" id="errors"><div class="in">
+ <h2>Модель қай жағдайда қателеседі?</h2>
+ <p class="lead" id="eL"></p>
+ <ul class="ex">
+  <li><b>Подшипник тозуы мен теңгерімсіздік</b>Екеуінде де діріл жоғары. Оларды негізінен айналу жылдамдығы ажыратады, ал 1600–1900 айн/мин аралығында екі санаттың мәндері қабаттасады.</li>
+  <li><b>Қызып кету мен асқын жүктеме</b>Екеуінде де температура жоғары. Жүктеме 80–90% шамасында болса, шекара анық болмайды.</li>
+  <li><b>Оқу деректерінде жоқ мәндер</b>Диапазоннан тыс мән енгізілгенде ағаштар ең жақын шекараны қолданады, сондықтан сенімділік шынайыдан жоғары көрінуі мүмкін.</li>
+  <li><b>Бірнеше ақау қатар болғанда</b>Модель тек бір санат береді. Мысалы, асқын жүктеме қызып кетуге әкелсе, екеуінің біреуі ғана көрсетіледі.</li>
+  <li><b>Бір реттік өлшем және датчик шуы</b>Модель уақыт бойынша трендті көрмейді. Нақты өндірісте тарихи деректермен қайта оқыту және өлшемдерді орташалау қажет.</li>
+ </ul>
+ <h3 style="margin-bottom:6px">Тест жиынындағы қате жіктелген жазбалар</h3>
+ <table class="stack" id="et"></table>
+</div></section>
+
+<section class="band" id="csv" style="background:var(--pan)"><div class="in">
+ <h2>CSV деректер файлы</h2>
+ <p class="lead">Толық деректер жиыны CSV пішімінде. Көшіріп, <code>equipment_faults.csv</code> атымен сақтаңыз — Excel немесе Python (pandas) арқылы ашуға болады.</p>
+ <div class="ctl"><button class="pri" id="cpC">CSV көшіру</button><span class="note" id="cpCm"></span></div>
+ <textarea id="csvT" readonly style="width:100%;height:260px;font:13px/1.5 ui-monospace,monospace;padding:12px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);color:var(--ink)"></textarea>
+</div></section>
+
+<footer class="band" style="background:var(--gr);color:#98a3ae;font-size:14px"><div class="in">EquipmentFault AI · Авторы: Жақсылық Әлижан · Жетекшісі: Бекенова Сандуғаш Сағындыққызы · Random Forest, 4 белгі, 5 санат. Нақты жабдықты бағалау үшін қосымша өлшемдер мен кәсіби диагностика әдістемелері қажет.</div></footer>
+
+<script>
+{
+const C=[
+ {n:'Қалыпты жұмыс',c:'#2f9e5b',a:'Ақау белгісі жоқ. Жоспарлы техникалық қызмет көрсету жеткілікті.'},
+ {n:'Қызып кету',c:'#e4572e',a:'Салқындату жүйесін, желдеткішті және майлау деңгейін тексеріңіз.'},
+ {n:'Подшипник тозуы',c:'#3a86d4',a:'Подшипникті тексеріп, майлаңыз немесе ауыстыруды жоспарлаңыз.'},
+ {n:'Асқын жүктеме',c:'#d9a400',a:'Жүктемені азайтыңыз, қорғаныс релесінің баптауын тексеріңіз.'},
+ {n:'Теңгерімсіздік',c:'#9b5de5',a:'Роторды теңгеріп, білік центрленуі мен бекітпелерді тексеріңіз.'}];
+const F=[{k:'Температура',u:'°C',min:30,max:120,s:1,d:1},{k:'Діріл',u:'мм/с',min:0,max:12,s:.1,d:1},{k:'Жүктеме',u:'%',min:0,max:130,s:1,d:0},{k:'Айналу',u:'айн/мин',min:500,max:3000,s:10,d:0}];
+const P=[[58,7,2.3,.7,58,10,1500,170],[90,7,3.2,.8,70,10,1480,170],[70,6,6.4,1.1,58,10,1380,190],[80,6,4.3,.8,97,7,1080,150],[62,7,5.5,.9,56,10,1980,220]];
+const $=id=>document.getElementById(id),pct=x=>(x*100).toFixed(1)+'%',esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const fmt=(x,i)=>x[i].toFixed(F[i].d);
+const chip=y=>`<span class="chip"><i style="background:${C[y].c}"></i>${C[y].n}</span>`;
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const g=r=>Math.sqrt(-2*Math.log(r()||1e-9))*Math.cos(2*Math.PI*r());
+const clip=(v,i)=>Math.min(F[i].max,Math.max(F[i].min,v));
+// 1. Деректер
+const D=[],R0=rng(2026);
+for(let y=0;y<5;y++)for(let j=0;j<40;j++){const p=P[y];
+ D.push({x:[+clip(p[0]+p[1]*g(R0),0).toFixed(1),+clip(p[2]+p[3]*g(R0),1).toFixed(2),Math.round(clip(p[4]+p[5]*g(R0),2)),Math.round(clip(p[6]+p[7]*g(R0),3)/10)*10],y})}
+for(let i=D.length-1;i>0;i--){const j=Math.floor(R0()*(i+1));[D[i],D[j]]=[D[j],D[i]]}
+D.forEach((d,i)=>d.id=i+1);
+$('dist').innerHTML=C.map((c,y)=>{const n=D.filter(d=>d.y===y).length;return`<div class="dr"><span>${chip(y)}</span><span class="tr"><b style="width:${n/D.length*100*2.5}%;background:${c.c}"></b></span><span style="text-align:right">${n}</span></div>`}).join('');
+$('dt').innerHTML='<thead><tr><th>№</th><th class="n">Темп., °C</th><th class="n">Діріл, мм/с</th><th class="n">Жүктеме, %</th><th class="n">Айн/мин</th><th>Ақау санаты (y)</th></tr></thead><tbody>'+D.slice(0,10).map(d=>`<tr><td>${d.id}</td>${d.x.map((v,i)=>`<td class="n">${v}</td>`).join('')}<td>${chip(d.y)}</td></tr>`).join('')+'</tbody>';
+const csv='id,temperature_c,vibration_mm_s,load_pct,rpm,fault_class,fault_label\n'+D.map(d=>[d.id,...d.x,d.y,C[d.y].n].join(',')).join('\n');
+$('csvT').value=csv;
+// 3. Random Forest
+const MD=8,MT=2,MIN=3;let forest=[],imp=[0,0,0,0],tr=[],te=[],seed=42;
+const cnt=rows=>{const c=[0,0,0,0,0];for(const d of rows)c[d.y]++;return c};
+const gini=(c,n)=>{let s=1;for(const v of c)s-=(v/n)**2;return s};
+function build(rows,dep,r){const c=cnt(rows),n=rows.length;
+ if(dep>=MD||n<MIN||c.some(v=>v===n))return{p:c.map(v=>v/n)};
+ const fs=[0,1,2,3].sort(()=>r()-.5).slice(0,MT);let best=null;const g0=gini(c,n);
+ for(const f of fs){const s=[...rows].sort((a,b)=>a.x[f]-b.x[f]),L=[0,0,0,0,0],Rr=[...c];
+  for(let i=0;i<n-1;i++){L[s[i].y]++;Rr[s[i].y]--;if(s[i].x[f]===s[i+1].x[f])continue;
+   const nl=i+1,nr=n-nl,gi=(nl*gini(L,nl)+nr*gini(Rr,nr))/n;
+   if(!best||gi<best.g)best={g:gi,f,t:(s[i].x[f]+s[i+1].x[f])/2}}}
+ if(!best||best.g>=g0)return{p:c.map(v=>v/n)};
+ imp[best.f]+=n*(g0-best.g);
+ return{f:best.f,t:best.t,l:build(rows.filter(d=>d.x[best.f]<=best.t),dep+1,r),r:build(rows.filter(d=>d.x[best.f]>best.t),dep+1,r)}}
+const walk=(nd,x)=>nd.p?nd.p:walk(x[nd.f]<=nd.t?nd.l:nd.r,x);
+const predict=x=>{const p=[0,0,0,0,0];for(const t of forest){const q=walk(t,x);for(let k=0;k<5;k++)p[k]+=q[k]/forest.length}return p};
+const argmax=p=>p.indexOf(Math.max(...p));
+function train(){const r=rng(seed),S=[...D];
+ for(let i=S.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[S[i],S[j]]=[S[j],S[i]]}
+ tr=[];te=[];for(let y=0;y<5;y++){const k=S.filter(d=>d.y===y);te.push(...k.slice(0,12));tr.push(...k.slice(12))}
+ imp=[0,0,0,0];forest=[];const nT=+$('nt').value;
+ for(let t=0;t<nT;t++){const b=[];for(let i=0;i<tr.length;i++)b.push(tr[Math.floor(r()*tr.length)]);forest.push(build(b,0,r))}
+ renderAll()}
+// 4–5. Метрикалар және Confusion Matrix
+let cm,miss;
+function renderAll(){
+ cm=[...Array(5)].map(()=>[0,0,0,0,0]);miss=[];
+ for(const d of te){const p=predict(d.x),k=argmax(p);cm[d.y][k]++;if(k!==d.y)miss.push({d,k,c:p[k]})}
+ const acc=cm.reduce((s,r,i)=>s+r[i],0)/te.length;
+ const pc=C.map((_,i)=>{const tp=cm[i][i],col=cm.reduce((s,r)=>s+r[i],0),row=cm[i].reduce((a,b)=>a+b,0),pr=col?tp/col:0,re=row?tp/row:0;return{pr,re,f:pr+re?2*pr*re/(pr+re):0,n:row}});
+ const mR=pc.reduce((s,x)=>s+x.re,0)/5,mF=pc.reduce((s,x)=>s+x.f,0)/5;
+ $('mA').textContent=pct(acc);$('mR').textContent=pct(mR);$('mF').textContent=pct(mF);
+ $('mt').textContent=`Модель тест жиынының ${pct(acc)} жазбасын дұрыс жіктеді`;
+ $('pc').innerHTML='<thead><tr><th>Санат</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1-score</th><th class="n">Тест жазбалары</th></tr></thead><tbody>'+pc.map((x,i)=>`<tr><td>${chip(i)}</td><td class="n">${pct(x.pr)}</td><td class="n">${pct(x.re)}</td><td class="n">${pct(x.f)}</td><td class="n">${x.n}</td></tr>`).join('')+'</tbody>';
+ const mx=Math.max(...cm.flat());
+ $('cmg').innerHTML='<div></div>'+C.map(c=>`<div class="h">${c.n}</div>`).join('')+cm.map((r,i)=>`<div class="h rh">${C[i].n}</div>`+r.map((v,j)=>{const a=v/mx;const bg=i===j?`rgb(47 158 91 / ${.12+a*.8})`:v?`rgb(228 87 46 / ${.25+a*.6})`:'var(--bg)';return`<div class="c" style="background:${bg};color:${i===j&&a>.5?'#fff':'inherit'}" title="Нақты: ${C[i].n}, болжам: ${C[j].n}">${v}</div>`}).join('')).join('');
+ const it=imp.reduce((a,b)=>a+b,0)||1,ord=[0,1,2,3].sort((a,b)=>imp[b]-imp[a]);
+ $('imp').innerHTML=ord.map(i=>`<div class="dr"><span>${F[i].k}</span><span class="tr"><b style="width:${imp[i]/it*100}%;background:var(--y)"></b></span><span style="text-align:right">${Math.round(imp[i]/it*100)}%</span></div>`).join('');
+ $('hp').innerHTML=[[forest.length,'шешім ағашы'],[MD,'ағаштың max тереңдігі'],[MT+' / 4','әр түйіндегі белгі'],[tr.length+' / '+te.length,'оқыту / тест жазбалары']].map(([b,s])=>`<div class="card"><b>${b}</b><span>${s}</span></div>`).join('');
+ $('seedN').textContent='Бөлу нөмірі (seed): '+seed;
+ // 8. Қателер
+ let bp=null;for(let i=0;i<5;i++)for(let j=0;j<5;j++)if(i!==j&&cm[i][j]&&(!bp||cm[i][j]>cm[bp[0]][bp[1]]))bp=[i,j];
+ $('eL').textContent=miss.length?`Тест жиынындағы ${te.length} жазбаның ${miss.length}-і қате жіктелді. Ең жиі шатасу: «${C[bp[0]].n}» санаты «${C[bp[1]].n}» деп болжанды (${cm[bp[0]][bp[1]]} рет). Қателер негізінен санаттардың белгілері қабаттасатын шекаралық аймақтарда пайда болады.`:'Бұл бөлуде тест жиынында қате жоқ, бірақ төмендегі шекаралық жағдайларда модель қателесуі мүмкін.';
+ $('et').innerHTML='<thead><tr><th>№</th><th class="n">Темп.</th><th class="n">Діріл</th><th class="n">Жүкт.</th><th class="n">Айн/мин</th><th>Нақты</th><th>Болжам</th><th class="n">Сенімділік</th></tr></thead><tbody>'+(miss.map(m=>`<tr><td>${m.d.id}</td>${m.d.x.map(v=>`<td class="n">${v}</td>`).join('')}<td>${chip(m.d.y)}</td><td>${chip(m.k)}</td><td class="n">${pct(m.c)}</td></tr>`).join('')||'<tr><td colspan="8">Қате жоқ</td></tr>')+'</tbody>';
+ renderTests();update()}
+// 6. Интерфейс
+let X=[62,2.6,60,1500];try{const s=JSON.parse(localStorage.getItem('efai-x'));if(Array.isArray(s)&&s.length===4&&s.every(Number.isFinite))X=s}catch(e){}
+$('inputs').innerHTML=F.map((f,i)=>`<div class="f"><label for="r${i}"><span>${f.k}</span><span>${f.u}</span></label><div class="row"><input type="range" id="r${i}" min="${f.min}" max="${f.max}" step="${f.s}"><input type="number" id="n${i}" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.k}, ${f.u}"></div></div>`).join('');
+const PR=[['Қалыпты',[58,2.1,60,1500]],['Қызу',[96,3.2,72,1450]],['Подшипник',[71,7.4,55,1350]],['Жүктеме',[83,4.6,104,1000]],['Теңгерім',[60,5.8,52,2300]]];
+$('presets').innerHTML=PR.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
+$('presets').onclick=e=>{const b=e.target.closest('button');if(b){X=[...PR[b.dataset.p][1]];update()}};
+F.forEach((f,i)=>{const h=e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v)){X[i]=v;update(e.target)}};$('r'+i).oninput=h;$('n'+i).oninput=h});
+function update(src){
+ F.forEach((f,i)=>{if(src!==$('r'+i))$('r'+i).value=X[i];if(src!==$('n'+i))$('n'+i).value=X[i]});
+ try{localStorage.setItem('efai-x',JSON.stringify(X))}catch(e){}
+ const p=predict(X),k=argmax(p);
+ $('rn').textContent=C[k].n;$('rc').style.background=C[k].c;$('lamp').setAttribute('fill',C[k].c);
+ $('rp').textContent=`Сенімділік: ${pct(p[k])} · ${forest.length} ағаштың дауысы`;$('ra').textContent=C[k].a;
+ $('rw').textContent=p[k]<.55?'Сенімділік төмен: көрсеткіштер екі санаттың шекарасында. Қосымша өлшем жасаңыз.':F.some((f,i)=>{const v=D.map(d=>d.x[i]);return X[i]<Math.min(...v)||X[i]>Math.max(...v)})?'Мән оқу деректерінің диапазонынан тыс — болжам сенімсіз болуы мүмкін.':'';
+ $('bars').innerHTML=C.map((c,i)=>`<div class="pb"><span>${c.n}</span><span class="tr"><b style="width:${p[i]*100}%;background:${c.c}"></b></span><span>${Math.round(p[i]*100)}%</span></div>`).join('');
+ $('sT').textContent=X[0].toFixed(1)+' °C';$('sV').textContent=X[1].toFixed(1)+' мм/с';$('sL').textContent=Math.round(X[2])+' %';$('sR').textContent=Math.round(X[3])+' айн/мин';
+ $('glow').setAttribute('opacity',Math.max(0,Math.min(1,(X[0]-65)/35)).toFixed(2));
+ const a=Math.min(X[1],12)*1.3;let d='';for(const y of[170,180])d+=`M318 ${y} q5 ${-a} 10 0 t10 0 t10 0 t10 0 `;$('vib').setAttribute('d',d);
+ $('rot').style.animationDuration=(3000/Math.max(X[3],100)).toFixed(2)+'s'}
+// 7. Тестілеу
+const T5=[{x:[58,2.1,60,1500],e:0},{x:[96,3.2,72,1450],e:1},{x:[71,7.4,55,1350],e:2},{x:[83,4.6,104,1000],e:3},{x:[66,5.4,62,1750],e:4}];
+let U=[];try{const s=JSON.parse(localStorage.getItem('efai-u'));if(Array.isArray(s))U=s.filter(r=>Array.isArray(r.x)&&r.x.length===4&&r.x.every(Number.isFinite))}catch(e){}
+let rowsT=[];
+function renderTests(){
+ rowsT=[...T5.map(t=>({...t,src:'Жаңа жағдай'})),...U.map(u=>({x:u.x,e:null,src:'Интерфейстен'}))].map((t,i)=>{const p=predict(t.x),k=argmax(p);return{...t,i:i+1,k,c:p[k],ok:t.e===null?null:t.e===k}});
+ $('tt').innerHTML='<thead><tr><th>№</th><th>Кіріс (T, V, L, n)</th><th>Күтілетін</th><th>Болжам</th><th class="n">Сенімділік</th><th>Нәтиже</th></tr></thead><tbody>'+rowsT.map(r=>`<tr><td>${r.i}</td><td style="white-space:nowrap">${r.x.map((v,i)=>esc(fmt(r.x,i))).join(' · ')}</td><td>${r.e===null?'—':chip(r.e)}</td><td>${chip(r.k)}</td><td class="n">${pct(r.c)}</td><td>${r.ok===null?esc(r.src):r.ok?'✓ Дұрыс':'✗ Қате'}</td></tr>`).join('')+'</tbody>';
+ const ok=rowsT.filter(r=>r.ok).length;$('cpTm').textContent=`Бес жаңа жағдайдың ${ok}-і дұрыс болжанды.`}
+$('addP').onclick=()=>{U.push({x:[...X]});try{localStorage.setItem('efai-u',JSON.stringify(U))}catch(e){}renderTests();$('addP').textContent='Қосылды ✓';setTimeout(()=>$('addP').textContent='Хаттамаға қосу',1400)};
+$('clT').onclick=()=>{U=[];try{localStorage.removeItem('efai-u')}catch(e){}renderTests()};
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);$(msg).textContent='Көшірілді.'}catch(e){$(msg).textContent='Көшіру мүмкін болмады — мәтінді қолмен белгілеп көшіріңіз.'}}
+$('cpT').onclick=()=>copy('EquipmentFault AI — тестілеу хаттамасы\n№\tТемп\tДіріл\tЖүктеме\tАйн/мин\tКүтілетін\tБолжам\tСенімділік\tНәтиже\n'+rowsT.map(r=>[r.i,...r.x,r.e===null?'—':C[r.e].n,C[r.k].n,pct(r.c),r.ok===null?r.src:r.ok?'Дұрыс':'Қате'].join('\t')).join('\n'),'cpTm');
+$('cpC').onclick=()=>{$('csvT').select();copy(csv,'cpCm')};
+$('rt').onclick=()=>{seed=Math.floor(Math.random()*9000)+100;train()};
+$('nt').onchange=train;
+train();
+}
+</script>
+</body>
+</html>
